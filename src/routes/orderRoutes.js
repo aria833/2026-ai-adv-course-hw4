@@ -348,7 +348,7 @@ router.get('/', (req, res) => {
  *         description: 訂單不存在
  */
 router.get('/:id', (req, res) => {
-  const order = findOrderById(req.params.id);
+  const order = findOrderForUser(req.params.id, req.user.userId);
 
   if (!order) {
     return res.status(404).json({ data: null, error: 'NOT_FOUND', message: '訂單不存在' });
@@ -517,20 +517,21 @@ router.post('/:id/check-payment', async (req, res) => {
   try {
     const result = await queryTradeInfo(order.merchant_trade_no);
 
-    if (isTradePaid(order, result)) {
-      markOrderPaid(order.id);
-      const updated = findOrderById(order.id);
-      const items = getOrderItemSummaries(order.id);
+    if (isTradePaid(order, result)) markOrderPaid(order.id);
+
+    // Another payment check may have completed while QueryTradeInfo was pending.
+    const updated = findOrderById(order.id);
+    const items = getOrderItemSummaries(order.id);
+    if (updated.status !== 'pending') {
       return res.json({
         data: { ...serializeOrder(updated), items },
         error: null,
-        message: '付款成功'
+        message: updated.status === 'paid' ? '付款成功' : '此訂單付款失敗'
       });
     }
 
-    const items = getOrderItemSummaries(order.id);
     return res.json({
-      data: { ...serializeOrder(order), items, ecpay_trade_status: result.TradeStatus },
+      data: { ...serializeOrder(updated), items, ecpay_trade_status: result.TradeStatus },
       error: null,
       message: '尚未完成付款，請稍後再查詢'
     });

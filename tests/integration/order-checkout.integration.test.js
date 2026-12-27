@@ -423,7 +423,16 @@ describe('Order checkout integration flow', () => {
     const merchantTradeNo = order.order_no.replace(/-/g, '');
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
+    const paid = {
+      MerchantID: ECPAY_CONFIG.merchantId,
+      MerchantTradeNo: merchantTradeNo,
+      TradeAmt: String(order.total_amount),
+      TradeStatus: '1'
+    };
     const forgedResponses = [
+      new URLSearchParams(paid).toString(),
+      new URLSearchParams({ ...paid, CheckMacValue: '' }).toString(),
+      signedTradeInfo({ ...paid, MerchantTradeNo: 'OTHER' }),
       // Tampered signature
       `MerchantID=${ECPAY_CONFIG.merchantId}&MerchantTradeNo=${merchantTradeNo}&TradeAmt=${order.total_amount}&TradeStatus=1&CheckMacValue=${'0'.repeat(64)}`,
       // Valid signature but a different amount
@@ -451,5 +460,85 @@ describe('Order checkout integration flow', () => {
       expect(response.body.error).toBe('ECPAY_QUERY_ERROR');
       expect(db.prepare('SELECT status FROM orders WHERE id = ?').get(order.id).status).toBe('pending');
     }
+  });
+
+  it('rejects invalid cart updates without changing the quantity', async () => {
+    const { token } = await registerMember();
+    const item = await addProductToCart(token, primaryProduct.id, 3);
+    for (const quantity of [0, -1, 1.5, true, [2], null]) {
+      const response = await request(app).patch('/api/cart/' + item.id)
+        .set('Authorization', 'Bearer ' + token).send({ quantity });
+      expectEnvelope(response, 400);
+      expect(response.body).toMatchObject({ data: null, error: 'VALIDATION_ERROR' });
+      expect(db.prepare('SELECT quantity FROM cart_items WHERE id = ?').get(item.id).quantity).toBe(3);
+    }
+  });
+
+  it.each([0, 2])('caps existing member items when stock drops to %i before login', async stock => {
+    const email = 'merge@example.com';
+    const { token } = await registerMember(email);
+    await addProductToCart(token, primaryProduct.id, 5);
+    await request(app).post('/api/cart').set('X-Session-Id', 'guest-merge')
+      .send({ productId: primaryProduct.id, quantity: 1 }).expect(200);
+    db.prepare('UPDATE products SET stock = ? WHERE id = ?').run(stock, primaryProduct.id);
+    await request(app).post('/api/auth/login').set('X-Session-Id', 'guest-merge')
+      .send({ email, password: 'password123' }).expect(200);
+    const rows = db.prepare('SELECT quantity, session_id FROM cart_items').all();
+    expect(rows).toEqual(stock ? [{ quantity: stock, session_id: null }] : []);
+  });
+
+  it.each([
+    ['home_delivery', 1499, 120], ['home_delivery', 1500, 0], ['home_delivery', 1501, 0],
+    ['convenience_store', 1499, 60], ['convenience_store', 1500, 0], ['convenience_store', 1501, 0]
+  ])('charges the correct base fee plus surcharges for %s at %i', async (shippingMethod, price, base) => {
+    const { token } = await registerMember();
+    await addProductToCart(token, createProduct({ price }).id, 1);
+    const response = await request(app).post('/api/orders').set('Authorization', 'Bearer ' + token)
+      .send({ ...ORDER_PAYLOAD, shippingMethod });
+    expectEnvelope(response, 201);
+    expect(response.body.data).toMatchObject({ shipping_fee: base + 450, total_amount: price + base + 450 });
+  });
+
+  it('rejects another member before querying the payment provider', async () => {
+    const { order } = await createPendingOrder(primaryProduct);
+    const { token } = await registerMember('other@example.com');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const path = '/api/orders/' + order.id;
+    for (const req of [request(app).get(path), request(app).post(path + '/check-payment')]) {
+      const response = await req.set('Authorization', 'Bearer ' + token);
+      expectEnvelope(response, 404);
+      expect(response.body).toMatchObject({ data: null, error: 'NOT_FOUND' });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns the latest paid status when an older unpaid query finishes last', async () => {
+    const { token, order } = await createPendingOrder(primaryProduct);
+    let release;
+    const delayed = new Promise(resolve => { release = resolve; });
+    const fetchMock = vi.fn().mockReturnValueOnce(delayed).mockResolvedValueOnce({
+      ok: true, status: 200,
+      text: async () => signedTradeInfo({
+        MerchantID: ECPAY_CONFIG.merchantId,
+        MerchantTradeNo: order.order_no.replace(/-/g, ''),
+        TradeAmt: String(order.total_amount),
+        TradeStatus: '1'
+      })
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const check = async () => request(app).post('/api/orders/' + order.id + '/check-payment')
+      .set('Authorization', 'Bearer ' + token);
+    const first = check();
+    try {
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect((await check()).body.data.status).toBe('paid');
+    } finally {
+      release({ ok: true, status: 200, text: async () => 'TradeStatus=0' });
+    }
+    const late = await first;
+    expect(late.body).toMatchObject({ data: { status: 'paid' }, message: '付款成功' });
+    expect(late.body.data).not.toHaveProperty('ecpay_trade_status');
+    expect(db.prepare('SELECT status FROM orders WHERE id = ?').get(order.id).status).toBe('paid');
   });
 });
