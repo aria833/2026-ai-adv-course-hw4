@@ -39,6 +39,3 @@ postman_collection.json
 # Temp files
 *.tmp
 *.swp
-
-# Claude Code local settings
-.claude/*.local.json

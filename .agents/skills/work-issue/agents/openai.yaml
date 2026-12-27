@@ -1,0 +1,6 @@
+interface:
+  display_name: "處理 GitHub Issue"
+  short_description: "核對本人建立的 ready Issue，實作、測試並建立 PR，審查後停在 in-review"
+  default_prompt: "$work-issue "
+policy:
+  allow_implicit_invocation: false

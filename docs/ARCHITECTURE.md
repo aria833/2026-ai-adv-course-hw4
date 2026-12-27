@@ -19,7 +19,9 @@
 ├── database.sqlite                 # 開發/生產 SQLite（首次啟動自動建立，不進版控；測試不會使用或修改）
 ├── .env                            # 環境變數（不進版控）
 ├── .env.example                    # 環境變數範本
-├── CLAUDE.md / AGENTS.md           # AI 協作規則（兩份內容相同，修改時須同步）
+├── AGENTS.md                       # Codex 專案規則
+├── .codex/agents/                  # 審查與測試代理
+├── .agents/skills/work-issue/       # GitHub Issue 工作流程
 ├── .github/
 │   └── workflows/test.yml          # GitHub Actions CI：Unit + Integration Test（不跑 E2E）
 ├── README.md                       # 第四場作業前置準備與素材說明

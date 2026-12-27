@@ -1,6 +1,6 @@
 # 訂單、付款、運費與購物車審查
 
-基準為 `main` 的 `37d15be` 與本機工作樹。由 Codex 子代理依專案的 `security-reviewer`、`code-reviewer` 規則進行唯讀審查，再由 `test-runner` 執行測試。以下五項來自靜態檢查，未新增測試或修改程式。建議優先處理付款驗證、購物車數量與免運計費。
+基準為 `main` 的 `37d15be` 與本機工作樹。由 Codex 子代理依專案的 `security_reviewer`、`code_reviewer` 規則進行唯讀審查，再由 `test_runner` 執行測試。以下五項來自靜態檢查，未新增測試或修改程式。建議優先處理付款驗證、購物車數量與免運計費。
 
 ## 修正結果
 

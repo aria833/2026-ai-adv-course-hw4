@@ -8,6 +8,7 @@
 - #1 結帳支援單一優惠碼，依折後小計計算運費。訂單記錄優惠碼及折扣，舊訂單保留原總額。
 
 ### Changed
+- Codex 專案指令統一由 `AGENTS.md` 維護，三個子代理與 `$work-issue` 改用 Codex 專案設定。
 - 抽出 `src/services/orderService.js`（訂單查詢、序列化與建單 transaction）與 `src/services/paymentService.js`（QueryTradeInfo 結果判斷與付款狀態更新）
 - 新增 `src/utils/validators.js` 統一路由輸入驗證；Shipping 模組改以規則表描述，單元測試改為 table-driven
 - `postman_collection.json` 不進版控（列入 `.gitignore`），需要時以 `npm run postman` 產生；路由變更後只需以 `npm run openapi` 同步 `openapi.json`。`docs/TESTING.md` 補上產生與匯入步驟
@@ -54,7 +55,7 @@
 - `swagger-jsdoc` 僅供 `npm run openapi` 使用，移至 devDependencies
 
 ### Changed
-- `CLAUDE.md` 與 `AGENTS.md` 內容同步：補齊 `test:unit`、`test:integration`、`test:e2e`、`postman` 指令與測試隔離、CI 規則
+- 專案協作規則同步：補齊 `test:unit`、`test:integration`、`test:e2e`、`postman` 指令與測試隔離、CI 規則
 - `vitest.config.js` 移除無效的 `sequence.files` 設定；各測試檔使用獨立記憶體 SQLite，不依賴執行順序
 - `.env.example` 補上 `NODE_ENV`、`PORT`，`FRONTEND_URL` 改為與本站同源的 `http://localhost:3001`
 - 文件補充 Node.js 版本、CI 說明、目錄結構與已知限制（MerchantTradeNo 不可重複）

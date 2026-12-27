@@ -36,3 +36,8 @@ npm run postman            # 重生 OpenAPI 並產生 Postman Collection（不�
 - ./docs/FEATURES.md — 功能列表與完成狀態
 - ./docs/TESTING.md — 測試規範與指南
 - ./docs/CHANGELOG.md — 更新日誌
+
+## Codex 協作
+- 明確輸入 `$work-issue 1` 啟動 Issue 流程，將 1 換成實際編號。依 `.agents/skills/work-issue/SKILL.md` 執行，完成審查後停在 `in-review`，保留 PR 給人工處理。
+- 子代理設定在 `.codex/agents/`。委派 `code_reviewer` 核對規格與測試，`security_reviewer` 核對權限、驗證及金流。兩者停用 shell，由主代理提供已移除敏感資訊的差異、相關檔案與規格。
+- `test_runner` 執行指定 npm 測試，禁止編輯檔案。其 shell 繼承工作階段權限，僅執行測試的要求由代理指令約束。
