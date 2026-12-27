@@ -223,13 +223,13 @@
 
 ### Shipping 工具模組（src/utils/shipping.js）
 
-**設計原則**：模組為不依賴 Express、SQLite 或前端狀態的純計算邏輯，可以 Vitest 獨立測試。訂單路由僅傳入資料庫商品價格所得小計與經驗證的配送條件。
+**設計原則**：模組為不依賴 Express、SQLite 或前端狀態的純計算邏輯，可以 Vitest 獨立測試。訂單路由傳入折扣後商品小計與經驗證的配送條件。
 
 | 規則 | 費用 |
 |------|------|
 | 宅配 | 基本運費 120 元 |
 | 超商取貨 | 基本運費 60 元 |
-| 商品小計滿 1,500 元 | 基本運費 0 元 |
+| 折扣後商品小計滿 1,500 元 | 基本運費 0 元 |
 | 偏遠地區 | 加收 200 元 |
 | 當日急件 | 加收 250 元 |
 
@@ -249,6 +249,7 @@
 
 | 欄位 | 型別 | 必填 | 驗證規則 |
 |------|------|------|----------|
+| couponCode | string | 否 | 限一組，不分大小寫，未使用時省略欄位 |
 | recipientName | string | 是 | 非空字串 |
 | recipientEmail | string | 是 | 符合 email 正則 |
 | recipientAddress | string | 是 | 非空字串 |
@@ -262,10 +263,18 @@
 3. 購物車為空 → 400 CART_EMPTY
 4. 逐品項檢查庫存，不足者收集名稱 → 400「以下商品庫存不足：名稱1, 名稱2」
 5. 依資料庫價格計算 `subtotal = Σ(price × quantity)`
-6. 調用 Shipping 模組計算 `shippingFee`，並得 `totalAmount = subtotal + shippingFee`
+6. 由 `src/utils/coupon.js` 驗證優惠碼，將折後小計交給 Shipping 模組。總額為 `subtotal - discount + shipping_fee`，折扣不抵運費。
 7. 生成 `orderNo = ORD-YYYYMMDD-{5碼UUID大寫}`（日期採台北時間）
-8. **Transaction**：INSERT order（含配送快照） → INSERT order_items（快照名稱+價格） → UPDATE stock → DELETE cart_items
-9. 回傳 201 + 訂單詳情（含 `subtotal`、`shipping_fee`、`total_amount`）
+8. **Transaction**：INSERT order（含優惠碼、折扣與配送快照） → INSERT order_items（快照名稱+價格） → UPDATE stock → DELETE cart_items
+9. 回傳 201 + 訂單詳情（含 `subtotal`、`coupon_code`、`discount`、`shipping_fee`、`total_amount`）
+
+| 優惠碼 | 計算規則 |
+|---|---|
+| FLOWER100 | 原商品小計滿 800 元折 100 元 |
+| SPRING10 | 原商品小計的 10% 四捨五入到元，最多折 300 元 |
+| SUMMER50 | 已失效，拒絕使用 |
+
+建立、列表與明細回傳大寫 `coupon_code` 和整數 `discount`，未使用時分別為 null 和 0。例：小計 1,550 元套用 FLOWER100 後剩 1,450 元，普通宅配加 120 元，總額 1,570 元。
 
 **錯誤情境**：
 
@@ -274,6 +283,7 @@
 | 400 | VALIDATION_ERROR | 缺少收件人欄位，或欄位不是字串 |
 | 400 | VALIDATION_ERROR | Email 格式不正確 |
 | 400 | VALIDATION_ERROR | 配送方式不支援，或偏遠/急件旗標非 boolean |
+| 400 | INVALID_COUPON | 無效、已失效或未達門檻。保留購物車與庫存，不建立訂單 |
 | 400 | CART_EMPTY | 購物車為空 |
 | 400 | STOCK_INSUFFICIENT | 庫存不足（訊息中列出所有不足商品名稱） |
 
@@ -281,7 +291,7 @@
 
 **行為描述**：回傳當前使用者的所有訂單，依建立時間降序排列。無分頁。
 
-**回應欄位**：id, order_no, subtotal, shipping_fee, shipping_method, is_remote_area, is_express, total_amount, status, created_at
+**回應欄位**：id, order_no, subtotal, coupon_code, discount, shipping_fee, shipping_method, is_remote_area, is_express, total_amount, status, created_at
 
 ### GET /api/orders/:id — 訂單詳情
 

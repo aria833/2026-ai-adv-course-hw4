@@ -1,3 +1,4 @@
+const { calculateCoupon } = require('../utils/coupon');
 const express = require('express');
 const db = require('../database');
 const authMiddleware = require('../middleware/authMiddleware');
@@ -45,6 +46,10 @@ function testEnvOnly(req, res, next) {
  *             type: object
  *             required: [recipientName, recipientEmail, recipientAddress, shippingMethod, isRemoteArea, isExpress]
  *             properties:
+ *               couponCode:
+ *                 type: string
+ *                 example: FLOWER100
+ *                 description: 選填一組，不分大小寫。FLOWER100 滿 800 折 100，SPRING10 折 10%（四捨五入，上限 300）。折後滿 1500 免基本運費。
  *               recipientName:
  *                 type: string
  *               recipientEmail:
@@ -76,6 +81,13 @@ function testEnvOnly(req, res, next) {
  *                       type: string
  *                     subtotal:
  *                       type: integer
+ *                     coupon_code:
+ *                       type: string
+ *                       nullable: true
+ *                       description: 大寫優惠碼，未使用時為 null
+ *                     discount:
+ *                       type: integer
+ *                       description: 商品折扣金額，未使用時為 0
  *                     shipping_fee:
  *                       type: integer
  *                     shipping_method:
@@ -108,7 +120,7 @@ function testEnvOnly(req, res, next) {
  *                 message:
  *                   type: string
  *       400:
- *         description: 購物車為空或庫存不足或收件資訊缺失
+ *         description: 購物車為空、庫存不足、收件資訊缺失或優惠碼無效、過期、未達門檻（INVALID_COUPON）
  */
 router.post('/', (req, res) => {
   const {
@@ -178,8 +190,12 @@ router.post('/', (req, res) => {
   const subtotal = cartItems.reduce(
     (sum, item) => sum + item.product_price * item.quantity, 0
   );
+  const coupon = calculateCoupon(subtotal, req.body.couponCode);
+  if (coupon.error) {
+    return res.status(400).json({ data: null, error: 'INVALID_COUPON', message: coupon.error });
+  }
   const shipping = calculateShipping({
-    subtotal,
+    subtotal: subtotal - coupon.discount,
     method: shippingMethod,
     isRemoteArea,
     isExpress
@@ -191,6 +207,7 @@ router.post('/', (req, res) => {
     delivery: { method: shippingMethod, isRemoteArea, isExpress },
     cartItems,
     subtotal,
+    coupon,
     shipping
   });
 
@@ -202,6 +219,8 @@ router.post('/', (req, res) => {
       id: order.id,
       order_no: order.order_no,
       subtotal: order.subtotal,
+      coupon_code: order.coupon_code,
+      discount: order.discount,
       shipping_fee: order.shipping_fee,
       shipping_method: order.shipping_method,
       is_remote_area: Boolean(order.is_remote_area),
@@ -246,6 +265,13 @@ router.post('/', (req, res) => {
  *                             type: string
  *                           subtotal:
  *                             type: integer
+ *                           coupon_code:
+ *                             type: string
+ *                             nullable: true
+ *                             description: 大寫優惠碼，未使用時為 null
+ *                           discount:
+ *                             type: integer
+ *                             description: 商品折扣金額，未使用時為 0
  *                           shipping_fee:
  *                             type: integer
  *                           shipping_method:
@@ -309,6 +335,13 @@ router.get('/', (req, res) => {
  *                       type: string
  *                     subtotal:
  *                       type: integer
+ *                     coupon_code:
+ *                       type: string
+ *                       nullable: true
+ *                       description: 大寫優惠碼，未使用時為 null
+ *                     discount:
+ *                       type: integer
+ *                       description: 商品折扣金額，未使用時為 0
  *                     shipping_fee:
  *                       type: integer
  *                     shipping_method:
