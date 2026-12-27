@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Added
+- #1 結帳支援單一優惠碼，依折後小計計算運費。訂單記錄優惠碼及折扣，舊訂單保留原總額。
+
 ### Changed
 - 抽出 `src/services/orderService.js`（訂單查詢、序列化與建單 transaction）與 `src/services/paymentService.js`（QueryTradeInfo 結果判斷與付款狀態更新）
 - 新增 `src/utils/validators.js` 統一路由輸入驗證；Shipping 模組改以規則表描述，單元測試改為 table-driven
