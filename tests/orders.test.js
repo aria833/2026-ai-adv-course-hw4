@@ -107,6 +107,26 @@ describe('Orders API', () => {
     expect(res.body.data.orders.length).toBeGreaterThan(0);
   });
 
+  it('excludes other members from both results and totals', async () => {
+    const { token } = await registerUser();
+    const res = await request(app).get('/api/orders?limit=51')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      orders: [], pagination: { page: 1, limit: 50, total: 0, totalPages: 0 }
+    });
+  });
+
+  it.each(['page=1.5', 'limit=2x', 'status=', 'page=1&page=2'])('rejects %s without changing orders', async query => {
+    const list = suffix => request(app).get('/api/orders' + suffix)
+      .set('Authorization', `Bearer ${userToken}`);
+    const before = await list('');
+    const res = await list('?' + query);
+    expect(res.status).toBe(400);
+    expect(res.body.data).toBeNull();
+    expect((await list('')).body.data).toEqual(before.body.data);
+  });
+
   it('should get order detail', async () => {
     const res = await request(app)
       .get(`/api/orders/${orderId}`)

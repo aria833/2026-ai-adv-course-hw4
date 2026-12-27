@@ -289,7 +289,7 @@
 
 ### GET /api/orders — 訂單列表
 
-**行為描述**：回傳當前使用者的所有訂單，依建立時間降序排列。無分頁。
+**行為描述**：依建立時間降序回傳會員本人的訂單。status 可選 pending、paid 或 failed。page、limit 須為正整數，預設為 1、10，每頁最多 50 筆。參數無效回傳 400。data 包含 orders 與 pagination（page、limit、total、totalPages）。前端沿用 data.orders 顯示第一頁。
 
 **回應欄位**：id, order_no, subtotal, coupon_code, discount, shipping_fee, shipping_method, is_remote_area, is_express, total_amount, status, created_at
 

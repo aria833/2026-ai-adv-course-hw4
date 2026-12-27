@@ -356,6 +356,39 @@
             "bearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "paid",
+                "failed"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "超過 50 以 50 計",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 10
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "成功",
@@ -367,6 +400,23 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "pagination": {
+                          "type": "object",
+                          "properties": {
+                            "page": {
+                              "type": "integer"
+                            },
+                            "limit": {
+                              "type": "integer"
+                            },
+                            "total": {
+                              "type": "integer"
+                            },
+                            "totalPages": {
+                              "type": "integer"
+                            }
+                          }
+                        },
                         "orders": {
                           "type": "array",
                           "items": {
@@ -421,6 +471,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "訂單狀態或分頁參數不正確"
           }
         }
       }

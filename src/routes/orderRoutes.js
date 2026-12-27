@@ -243,7 +243,13 @@ router.post('/', (req, res) => {
  *     tags: [Orders]
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - { in: query, name: status, schema: { type: string, enum: [pending, paid, failed] } }
+ *       - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+ *       - { in: query, name: limit, description: 超過 50 以 50 計, schema: { type: integer, minimum: 1, default: 10 } }
  *     responses:
+ *       400:
+ *         description: 訂單狀態或分頁參數不正確
  *       200:
  *         description: 成功
  *         content:
@@ -254,6 +260,13 @@ router.post('/', (req, res) => {
  *                 data:
  *                   type: object
  *                   properties:
+ *                     pagination:
+ *                       type: object
+ *                       properties:
+ *                         page: { type: integer }
+ *                         limit: { type: integer }
+ *                         total: { type: integer }
+ *                         totalPages: { type: integer }
  *                     orders:
  *                       type: array
  *                       items:
@@ -289,10 +302,21 @@ router.post('/', (req, res) => {
  *                   type: string
  */
 router.get('/', (req, res) => {
-  const orders = listOrdersForUser(req.user.userId);
+  const { status, page = '1', limit = '10' } = req.query;
+  const positive = value => typeof value === 'string' && /^\d+$/.test(value) && Number(value) > 0;
+  if ((status !== undefined && !['pending', 'paid', 'failed'].includes(status)) ||
+      !positive(page) || !Number.isSafeInteger(Number(page)) || !positive(limit)) {
+    return res.status(400).json({
+      data: null, error: 'VALIDATION_ERROR', message: '訂單狀態或分頁參數不正確'
+    });
+  }
+
+  const { orders, pagination } = listOrdersForUser(req.user.userId, {
+    status, page: Number(page), limit: Math.min(Number(limit), 50)
+  });
 
   res.json({
-    data: { orders: orders.map(serializeOrder) },
+    data: { orders: orders.map(serializeOrder), pagination },
     error: null,
     message: '成功'
   });
